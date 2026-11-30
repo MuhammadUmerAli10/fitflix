@@ -1,0 +1,407 @@
+// FitFlix v1 - Prisma Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  CONSUMER
+  STUDIO_STAFF
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum StudioStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  PAUSED
+  SUSPENDED
+}
+
+enum IntegrationType {
+  NATIVE
+  GLOFOX
+  MINDBODY
+}
+
+enum StaffRole {
+  OWNER
+  ADMIN
+  TRAINER
+}
+
+enum ClassLevel {
+  ALL_LEVELS
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum GenderRestriction {
+  NONE
+  FEMALE_ONLY
+  MALE_ONLY
+}
+
+enum ClassFormat {
+  IN_PERSON
+  VIRTUAL
+  HYBRID
+}
+
+enum ClassSlotStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingStatus {
+  PENDING_APPROVAL
+  CONFIRMED
+  CANCELLED_BY_USER
+  CANCELLED_BY_STUDIO
+  NO_SHOW
+  COMPLETED
+}
+
+enum CheckInMethod {
+  QR_CODE
+  MANUAL
+}
+
+// ============================================
+// USER & AUTHENTICATION
+// ============================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  role            UserRole
+  status          UserStatus @default(ACTIVE)
+  emailVerified   Boolean   @default(false)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  consumerProfile         ConsumerProfile?
+  adminProfile            AdminProfile?
+  studioStaff             StudioStaff[]
+  refreshTokens           RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model ConsumerProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  firstName       String
+  lastName        String
+  phone           String?
+  gender          Gender?
+  dateOfBirth     DateTime?
+  preferredLocale String   @default("en")
+  profilePhotoUrl String?
+  credits         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id])
+  bookings         Booking[]
+  creditPurchases  CreditPurchase[]
+
+  @@map("consumer_profiles")
+}
+
+model AdminProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  permissions Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("admin_profiles")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ============================================
+// STUDIO & STAFF
+// ============================================
+
+model Studio {
+  id                String          @id @default(uuid())
+  name              String
+  slug              String          @unique
+  description       String?
+  logoUrl           String?
+  coverPhotoUrl     String?
+  status            StudioStatus    @default(PENDING_APPROVAL)
+  settings          Json            @default("{}")
+  integrationType   IntegrationType @default(NATIVE)
+  integrationConfig Json?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  approvedAt        DateTime?
+
+  // Relations
+  locations   StudioLocation[]
+  staff       StudioStaff[]
+  instructors Instructor[]
+  classTypes  ClassType[]
+
+  @@index([status])
+  @@map("studios")
+}
+
+model StudioLocation {
+  id         String   @id @default(uuid())
+  studioId   String
+  name       String
+  address    String
+  city       String
+  postalCode String?
+  country    String   @default("LT")
+  latitude   Decimal?
+  longitude  Decimal?
+  timezone   String   @default("Europe/Vilnius")
+  amenities  String[] @default([])
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  studio     Studio      @relation(fields: [studioId], references: [id])
+  classSlots ClassSlot[]
+
+  @@index([studioId])
+  @@index([city])
+  @@map("studio_locations")
+}
+
+model StudioStaff {
+  id        String    @id @default(uuid())
+  userId    String
+  studioId  String
+  role      StaffRole
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Relations
+  user   User   @relation(fields: [userId], references: [id])
+  studio Studio @relation(fields: [studioId], references: [id])
+
+  @@unique([userId, studioId])
+  @@index([studioId])
+  @@map("studio_staff")
+}
+
+model Instructor {
+  id          String   @id @default(uuid())
+  studioId    String
+  name        String
+  bio         String?
+  photoUrl    String?
+  specialties String[] @default([])
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  studio     Studio      @relation(fields: [studioId], references: [id])
+  classSlots ClassSlot[]
+
+  @@index([studioId])
+  @@map("instructors")
+}
+
+// ============================================
+// CLASSES
+// ============================================
+
+model ClassType {
+  id                String            @id @default(uuid())
+  studioId          String
+  name              String
+  description       String?
+  category          String
+  subcategory       String?
+  level             ClassLevel        @default(ALL_LEVELS)
+  durationMinutes   Int
+  creditCost        Int
+  genderRestriction GenderRestriction @default(NONE)
+  classFormat       ClassFormat       @default(IN_PERSON)
+  virtualLink       String?
+  imageUrl          String?
+  isActive          Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // Relations
+  studio     Studio      @relation(fields: [studioId], references: [id])
+  classSlots ClassSlot[]
+
+  @@index([studioId])
+  @@index([category])
+  @@index([creditCost])
+  @@map("class_types")
+}
+
+model ClassSlot {
+  id                 String          @id @default(uuid())
+  classTypeId        String
+  locationId         String
+  instructorId       String?
+  startTime          DateTime
+  endTime            DateTime
+  capacity           Int?
+  bookedCount        Int             @default(0)
+  status             ClassSlotStatus @default(SCHEDULED)
+  cancellationReason String?
+  externalId         String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  // Relations
+  classType  ClassType      @relation(fields: [classTypeId], references: [id])
+  location   StudioLocation @relation(fields: [locationId], references: [id])
+  instructor Instructor?    @relation(fields: [instructorId], references: [id])
+  bookings   Booking[]
+
+  @@unique([locationId, externalId])
+  @@index([classTypeId])
+  @@index([locationId])
+  @@index([startTime])
+  @@index([status, startTime])
+  @@map("class_slots")
+}
+
+// ============================================
+// BOOKINGS
+// ============================================
+
+model Booking {
+  id                 String        @id @default(uuid())
+  consumerId         String
+  classSlotId        String
+  status             BookingStatus @default(CONFIRMED)
+  creditsCost        Int
+  checkedInAt        DateTime?
+  checkInMethod      CheckInMethod?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  // Relations
+  consumer  ConsumerProfile @relation(fields: [consumerId], references: [id])
+  classSlot ClassSlot       @relation(fields: [classSlotId], references: [id])
+
+  @@unique([consumerId, classSlotId])
+  @@index([classSlotId, status])
+  @@index([consumerId, status])
+  @@index([consumerId, createdAt])
+  @@index([status, createdAt])
+  @@map("bookings")
+}
+
+// ============================================
+// CREDIT PURCHASES
+// ============================================
+
+enum PurchaseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model CreditPurchase {
+  id          String         @id @default(uuid())
+  consumerId  String
+  packName    String
+  credits     Int
+  priceEur    Int            // price in cents
+  status      PurchaseStatus @default(PENDING)
+  approvedAt  DateTime?
+  rejectedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relations
+  consumer ConsumerProfile @relation(fields: [consumerId], references: [id])
+
+  @@index([consumerId, createdAt])
+  @@index([status])
+  @@map("credit_purchases")
+}

@@ -1,0 +1,28 @@
+/**
+ * Authentication-related error codes
+ * Used for consistent error responses across auth operations
+ */
+export const AUTH_ERRORS = {
+  // Registration errors
+  EMAIL_ALREADY_EXISTS: 'EMAIL_ALREADY_EXISTS',
+
+  // Login errors
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  ACCOUNT_DELETED: 'ACCOUNT_DELETED',
+
+  // Token errors
+  INVALID_REFRESH_TOKEN: 'INVALID_REFRESH_TOKEN',
+  INVALID_VERIFICATION_TOKEN: 'INVALID_VERIFICATION_TOKEN',
+  INVALID_RESET_TOKEN: 'INVALID_RESET_TOKEN',
+  USER_NOT_FOUND_OR_INACTIVE: 'USER_NOT_FOUND_OR_INACTIVE',
+
+  // Authorization errors
+  USER_NOT_AUTHENTICATED: 'USER_NOT_AUTHENTICATED',
+  FORBIDDEN_ROLE: 'FORBIDDEN_ROLE',
+
+  // Token service errors
+  INVALID_DURATION_FORMAT: 'INVALID_DURATION_FORMAT',
+} as const;
+
+export type AuthErrorCode = (typeof AUTH_ERRORS)[keyof typeof AUTH_ERRORS];
